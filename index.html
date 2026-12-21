@@ -180,6 +180,16 @@ details.calc summary{cursor:pointer;color:var(--ac);font-size:14px;min-height:40
 .et small{font-size:12.5px;line-height:1.35;color:var(--mu)}
 .et .pb{margin:6px 0 4px}
 .arow{display:flex;gap:8px;margin-top:10px}.arow .in{flex:1}.arow .btn{flex:none}
+.coach{position:fixed;inset:0;z-index:40}
+.coach .hole{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--ac),0 0 0 9999px var(--ov);border:0;background:transparent;padding:0;animation:cpulse 1.6s ease-in-out infinite}
+@keyframes cpulse{50%{box-shadow:0 0 0 7px var(--ac),0 0 0 9999px var(--ov)}}
+@media (prefers-reduced-motion:reduce){.coach .hole{animation:none}}
+.coach .bub{position:fixed;width:min(320px,calc(100vw - 24px));background:var(--s2);color:var(--ink);border-radius:18px;padding:16px;box-shadow:0 12px 32px var(--sh)}
+.coach .bub:before{content:"";position:absolute;top:-8px;left:var(--ar,24px);width:16px;height:16px;background:var(--s2);transform:rotate(45deg);border-radius:3px}
+.coach .bub small{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ac);margin-bottom:4px}
+.coach .bub h3{font:600 20px/1.2 "Inter Tight",Inter,sans-serif;margin-bottom:6px}
+.coach .bub p{color:var(--mu);font-size:15px;margin:0 0 4px}
+.coach .bub ul{margin:6px 0 4px;padding-left:18px;color:var(--ink);font-size:15px}
 .big2{font:600 30px/1.1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -840,6 +850,27 @@ function render(){
   $('#view').innerHTML=VIEWS[tab]();
   scrollTo(0,y);
   if(tab==='stats'){const svg=$('#cum');if(roCum)roCum.disconnect();if(svg){roCum=new ResizeObserver(drawCum);roCum.observe(svg)}}
+  setTimeout(coachAsst,600);
+}
+/* ---------- what's new: one-time spotlight on a new feature (per device) ---------- */
+const SEENK='kotbudget.seen';
+const seen=k=>{try{return (localStorage.getItem(SEENK)||'').split(',').includes(k)}catch(e){return true}};
+const markSeen=k=>{try{const l=(localStorage.getItem(SEENK)||'').split(',').filter(Boolean);if(!l.includes(k))l.push(k);localStorage.setItem(SEENK,l.join(','))}catch(e){}};
+function coachAsst(){
+  if(seen('asst1')||$('.coach')||!$('#sheet').hidden||!(S.settings.setup||S.rec.length))return;
+  const b=document.querySelector('header [data-act="asst"]');if(!b)return;
+  const c=document.createElement('div');c.className='coach';c.setAttribute('role','dialog');c.setAttribute('aria-modal','true');c.setAttribute('aria-labelledby','coachT');
+  c.innerHTML=`<button class="hole" type="button" aria-label="Ouvrir l'assistant"></button><div class="bub"><small>Nouveau</small><h3 id="coachT">L'assistant ✦</h3><p>Demande-lui ce que tu veux, avec tes mots :</p><ul><li>« Mon loyer passe à 450 € »</li><li>« J'arrête Spotify »</li><li>« Combien je peux dépenser ? »</li></ul><p>Il te montre ce qu'il va faire avant de le faire.</p><div class="btns"><button class="btn p w" type="button" data-k="ok">J'ai compris</button></div></div>`;
+  document.body.appendChild(c);
+  const place=()=>{const r=b.getBoundingClientRect(),h=c.querySelector('.hole'),u=c.querySelector('.bub');
+    Object.assign(h.style,{left:r.left-4+'px',top:r.top-4+'px',width:r.width+8+'px',height:r.height+8+'px'});
+    const w=u.offsetWidth,l=Math.max(12,Math.min(innerWidth-w-12,r.right-w+12));u.style.left=l+'px';u.style.top=r.bottom+14+'px';u.style.setProperty('--ar',Math.max(12,Math.min(w-28,r.left+r.width/2-l-8))+'px')};
+  place();addEventListener('resize',place);
+  const close=open=>{markSeen('asst1');removeEventListener('resize',place);removeEventListener('keydown',key);c.remove();if(open)openAsst()};
+  const key=e=>{if(e.key==='Escape')close()};addEventListener('keydown',key);
+  c.querySelector('[data-k=ok]').addEventListener('click',()=>close());
+  c.querySelector('.hole').addEventListener('click',()=>close(true));
+  c.querySelector('[data-k=ok]').focus();
 }
 function go(t){tab=t;gsel=t==='coloc'?gsel:null;if(location.hash!=='#'+t)history_replace(t);render();scrollTo(0,0)}
 function history_replace(t){try{history.replaceState?.(null,'','#'+t)}catch(e){location.hash=t}}
