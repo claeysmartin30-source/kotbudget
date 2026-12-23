@@ -190,6 +190,10 @@ details.calc summary{cursor:pointer;color:var(--ac);font-size:14px;min-height:40
 .coach .bub h3{font:600 20px/1.2 "Inter Tight",Inter,sans-serif;margin-bottom:6px}
 .coach .bub p{color:var(--mu);font-size:15px;margin:0 0 4px}
 .coach .bub ul{margin:6px 0 4px;padding-left:18px;color:var(--ink);font-size:15px}
+.accl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.acl{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:var(--s1);color:var(--ink);font-size:15px;text-align:left;width:100%}
+.acl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acl small{color:var(--du);font-size:12px}.acl b{font-weight:600;font-variant-numeric:tabular-nums}
+.accl .lnk{align-self:flex-start;min-height:40px;font-size:14px}
 .big2{font:600 30px/1.1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -265,7 +269,14 @@ const MOVES=['vir','ret','atm','depc','virc','retc','mv'];
 /* money pockets for transfers: b card, c cash wallet, sb savings account, sc savings cash */
 const POCK={b:'Courant',c:'Cash',sb:'Épargne',sc:'Épargne cash'};
 const POCKL={b:'Courant (carte)',c:'Cash (portefeuille)',sb:'Épargne (compte)',sc:'Épargne cash (mis de côté)'};
-const xb=(f,t,p)=>`<button class="btn${p?' p':''}" type="button" data-act="xfer" data-f="${f}" data-t="${t}">${POCK[f]} → ${POCK[t]}</button>`;
+/* extra bank accounts: settings.accs=[{id,name,type:'cur'|'ep',anchor}]; the main ones stay b (courant) and sb (épargne) */
+const XA=()=>S.settings.accs||[];
+const xaById=id=>XA().find(a=>a.id===id);
+const isSavP=k=>k==='sb'||k==='sc'||xaById(k)?.type==='ep';
+const pName=k=>POCK[k]||xaById(k)?.name||'Compte supprimé';
+const pLong=k=>POCKL[k]||(xaById(k)?`${xaById(k).name} (${xaById(k).type==='ep'?'épargne':'courant'})`:'Compte supprimé');
+const pList=()=>[...Object.keys(POCK),...XA().map(a=>a.id)];
+const xb=(f,t,p)=>`<button class="btn${p?' p':''}" type="button" data-act="xfer" data-f="${f}" data-t="${t}">${esc(pName(f))} → ${esc(pName(t))}</button>`;
 const mvd=(x,k)=>x.type==='mv'?(x.to===k?x.amount:0)-(x.from===k?x.amount:0):null;
 /* user categories: settings.cats=[{id,n,c}] (own colour, kept for life) and settings.catNames={id:new name} for built-in ones */
 const UCOL=['#84b9f3','#f4a27a','#5fd3b9','#f2c14e','#f29bbf','#7fd88a','#c3b8f6','#f49a9a'];
@@ -287,7 +298,7 @@ const reW=k=>new RegExp('(^|[^a-zà-ÿ0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\
 const kwHit=(t,k)=>k.length<=4?reW(k).test(t):t.includes(k);
 
 /* ---------- state ---------- */
-const DEF={setup:false,name:'',mode:'global',limit:0,env:{},wage:0,remind:19,zero:[],learn:{},acc:null,sav:null,cash:null,savCash:null,cushion:50,
+const DEF={setup:false,name:'',mode:'global',limit:0,env:{},wage:0,remind:19,zero:[],learn:{},acc:null,sav:null,cash:null,savCash:null,accs:[],cushion:50,
   favs:[{id:'f1',label:'Café',amount:2,cat:'sorties'},{id:'f2',label:'Sandwich',amount:4.5,cat:'repas'},{id:'f3',label:'Courses',amount:20,cat:'courses'}]};
 const COLLS=['tx','rec','goals','groups','chal'];
 const blank=()=>({settings:{...DEF},tx:[],rec:[],goals:[],groups:[],chal:[]});
@@ -464,11 +475,13 @@ const daysTo=d=>{const n=new Date();n.setHours(0,0,0,0);return Math.round((d-n)/
 /* ---------- accounts ---------- */
 function recOcc(r,a,b){let s=0,m=mkey(a);const mb=mkey(b);while(m<=mb){if(r.freq!=='an'||+m.slice(5)===(r.month||1)){const d=m+'-'+pad(Math.min(r.day||1,dim(m)));if(d>a&&d<=b)s+=amtAt(r,m)}m=addM(m,1)}return s}
 const after=(x,A)=>x.date>=A.date&&(x.ts||0)>A.ts&&x.date<=today();
-function accEst(){const A=S.settings.acc;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(after(x,A)&&x.type==='mv'){v+=mvd(x,'b');return}if(!after(x,A)||x.type==='mv'||x.pay==='cash'||x.type==='virc'||x.type==='retc')return;v+=(x.type==='rev'||x.type==='ret'||x.type==='depc')?x.amount:-x.amount});S.rec.forEach(r=>{const s=recOcc(r,A.date,today());v+=r.kind==='rev'?s:-s});return v}
+function accEst(){const A=S.settings.acc;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(after(x,A)&&x.type==='mv'){v+=mvd(x,'b');return}if(!after(x,A)||x.type==='mv'||(x.pay&&x.pay!=='carte')||x.type==='virc'||x.type==='retc')return;v+=(x.type==='rev'||x.type==='ret'||x.type==='depc')?x.amount:-x.amount});S.rec.forEach(r=>{const s=recOcc(r,A.date,today());v+=r.kind==='rev'?s:-s});return v}
 function cashEst(){const A=S.settings.cash;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(!after(x,A))return;if(x.type==='mv'){v+=mvd(x,'c');return}if(x.type==='atm')v+=x.amount;else if(x.type==='depc'||x.type==='virc')v-=x.amount;else if(x.type==='retc')v+=x.amount;else if(x.pay==='cash')v+=x.type==='rev'?x.amount:-x.amount});return v}
 function savCashEst(){const A=S.settings.savCash;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(after(x,A)){if(x.type==='mv')v+=mvd(x,'sc');if(x.type==='virc')v+=x.amount;if(x.type==='retc')v-=x.amount}});return v}
 const tot=(a,b)=>a==null&&b==null?null:(a||0)+(b||0);
-const curTot=()=>tot(accEst(),cashEst()),epTot=()=>tot(savEst(),savCashEst());
+function xaEst(a){const A=a.anchor;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(!after(x,A))return;if(x.type==='mv'){v+=mvd(x,a.id);return}if(x.pay===a.id&&(x.type==='dep'||x.type==='rev'))v+=x.type==='rev'?x.amount:-x.amount});return v}
+const xaSum=t=>{const l=XA().filter(a=>a.type===t).map(xaEst).filter(v=>v!=null);return l.length?l.reduce((s,v)=>s+v,0):null};
+const curTot=()=>tot(tot(accEst(),cashEst()),xaSum('cur')),epTot=()=>tot(tot(savEst(),savCashEst()),xaSum('ep'));
 const split=(a,b,l1)=>[a!=null?l1+' '+eur(a):'',b!=null?'cash '+eur(b):''].filter(Boolean).join(' · ');
 function savEst(){const A=S.settings.sav;if(!A)return null;let v=A.amount;S.tx.forEach(x=>{if(after(x,A)){if(x.type==='mv')v+=mvd(x,'sb');if(x.type==='vir')v+=x.amount;if(x.type==='ret')v-=x.amount}});return v}
 function monthEnd(){
@@ -579,7 +592,7 @@ const svgI=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</s
 /* ---------- views ---------- */
 function txRow(t){
   const c=cat(t.cat),plus=t.type==='rev'||t.type==='ret'||t.type==='retc'||t.type==='atm',g=t.goal&&S.goals.find(x=>x.id===t.goal);
-  const sub=t.type==='mv'?POCK[t.from]+' → '+POCK[t.to]+(g?' · '+g.name:''):({vir:'Courant → Épargne',ret:'Épargne → Courant',atm:'Courant → Cash',depc:'Cash → Courant',virc:'Cash → Épargne cash',retc:'Épargne cash → Cash'})[t.type]?({vir:'Courant → Épargne',ret:'Épargne → Courant',atm:'Courant → Cash',depc:'Cash → Courant',virc:'Cash → Épargne cash',retc:'Épargne cash → Cash'})[t.type]+(g?' · '+g.name:''):c.n+(t.gid?' · coloc':'')+(t.pay==='cash'?' · cash':'');
+  const sub=t.type==='mv'?pName(t.from)+' → '+pName(t.to)+(g?' · '+g.name:''):({vir:'Courant → Épargne',ret:'Épargne → Courant',atm:'Courant → Cash',depc:'Cash → Courant',virc:'Cash → Épargne cash',retc:'Épargne cash → Cash'})[t.type]?({vir:'Courant → Épargne',ret:'Épargne → Courant',atm:'Courant → Cash',depc:'Cash → Courant',virc:'Cash → Épargne cash',retc:'Épargne cash → Cash'})[t.type]+(g?' · '+g.name:''):c.n+(t.gid?' · coloc':'')+(t.pay==='cash'?' · cash':'');
   return `<button class="it" data-act="edit" data-id="${esc(t.id)}"><span class="dot" style="background:${c.c}"></span><span class="tx"><span>${esc(t.label||c.n)}</span><small>${esc(sub)}</small></span><span class="amt ${plus?'pos':''}">${t.type==='mv'?'':plus?'+':'−'}${eur(t.amount)}</span></button>`;
 }
 function txList(list){
@@ -764,13 +777,13 @@ function vEnvTiles(st,p){
 }
 function vBudget(){
   const st=S.settings,m=mkey(today()),p=plan(m),me=monthEnd();
-  const ab=accEst(),ac=cashEst(),sb=savEst(),sc=savCashEst(),a=tot(ab,ac),sv=tot(sb,sc);
+  const ab=accEst(),ac=cashEst(),sb=savEst(),sc=savCashEst(),a=curTot(),sv=epTot(),nC=XA().filter(x=>x.type==='cur').length,nE=XA().length-nC;
   let h='';
   if(me)h+=vPlan(me,p);
   else if(a==null&&(st.setup||S.rec.length))h+=`<div class="card hl"><h3>Combien épargner ce mois-ci ?</h3><p>Indique ton solde : Kotbudget te dit combien épargner, garder et dépenser.</p><div class="btns"><button class="btn p" data-act="accset">Indiquer mon solde</button></div></div>`;
   h+=vEnvTiles(st,p);
-  h+=`<h2>Mes comptes</h2><div class="accs"><button class="card accb" data-act="accset"><small>Compte courant</small><b>${a==null?'—':esc(eur(a))}</b><span>${a==null?'Touche pour indiquer tes soldes':esc(split(ab,ac,'carte'))}</span></button><button class="card accb sv" data-act="savset"><small>Épargne</small><b>${sv==null?'—':esc(eur(sv))}</b><span>${sv==null?'Touche pour indiquer tes soldes':esc(split(sb,sc,'compte'))}</span></button></div>
-  <p class="note">Touche un compte pour le corriger ou faire un transfert.</p>`;
+  h+=`<h2>Mes comptes</h2><div class="accs"><button class="card accb" data-act="accset"><small>Compte courant</small><b>${a==null?'—':esc(eur(a))}</b><span>${a==null?'Touche pour indiquer tes soldes':esc(split(ab,ac,'carte'))+(nC?` · +${nC} compte${nC>1?'s':''}`:'')}</span></button><button class="card accb sv" data-act="savset"><small>Épargne</small><b>${sv==null?'—':esc(eur(sv))}</b><span>${sv==null?'Touche pour indiquer tes soldes':esc(split(sb,sc,'compte'))+(nE?` · +${nE} compte${nE>1?'s':''}`:'')}</span></button></div>
+  <div class="accl">${XA().map(x=>{const v=xaEst(x);return `<button class="acl" data-act="xacc" data-id="${esc(x.id)}"><i class="sw" style="background:${x.type==='ep'?'var(--gd)':'var(--pk)'}"></i><span>${esc(x.name)}</span><small>${x.type==='ep'?'épargne':'courant'}</small><b>${v==null?'—':esc(eur(v))}</b></button>`}).join('')}<button class="lnk" data-act="xaccnew">+ Ajouter un compte</button></div>`;
   h+=`<h2>Comment veux-tu gérer ton budget ?</h2><div class="seg"><button class="${st.mode==='global'?'on':''}" data-act="mode" data-v="global">Plafond global</button><button class="${st.mode==='env'?'on':''}" data-act="mode" data-v="env">Enveloppes</button><button class="${st.mode==='both'?'on':''}" data-act="mode" data-v="both">Les deux</button></div>`;
   h+=`<p class="note">${st.mode==='global'?'Un seul montant pour tes dépenses du mois.':st.mode==='env'?'Un montant par catégorie.':'Un plafond, plus des enveloppes pour certaines catégories.'}</p>`;
   // plan
@@ -816,11 +829,11 @@ function vColoc(){
 }
 
 function vObjectifs(){
-  const sb=savEst(),sc=savCashEst(),sv=tot(sb,sc),me=monthEnd(),gs=S.goals.reduce((s,g)=>s+(g.saved||0),0);
+  const sb=savEst(),sc=savCashEst(),sv=epTot(),me=monthEnd(),gs=S.goals.reduce((s,g)=>s+(g.saved||0),0);
   let h=`<h2 style="margin-top:20px">Épargne</h2><div class="card hl"><div class="hd"><h3>Toute ton épargne</h3><button class="lnk" data-act="savset">${sv==null?'Indiquer':'Mettre à jour'}</button></div>`;
   if(sv==null)h+=`<p>Indique ce que tu as déjà sur ton compte épargne et en cash mis de côté, pour suivre ce qui est réservé à chaque objectif.</p>`;
   else{
-    h+=`<div class="big2" style="color:var(--gd);margin:2px 0 2px">${eur(sv)}</div><p class="muted" style="margin-bottom:10px">${esc(split(sb,sc,'compte épargne'))}</p>`;
+    h+=`<div class="big2" style="color:var(--gd);margin:2px 0 2px">${eur(sv)}</div><p class="muted" style="margin-bottom:10px">${esc([split(sb,sc,'compte épargne'),...XA().filter(x=>x.type==='ep'&&x.anchor).map(x=>x.name+' '+eur(xaEst(x)))].filter(Boolean).join(' · '))}</p>`;
     const base=Math.max(sv,gs,1);
     h+=S.goals.map(g=>`<div style="margin:6px 0 10px"><div class="row" style="color:var(--ink)"><span>${esc(g.name)}</span><span class="amt">${eur(g.saved||0)}</span></div><div class="pb"><i class="g" style="width:${Math.min(100,(g.saved||0)/base*100)}%"></i></div></div>`).join('');
     h+=`<div class="row" style="color:var(--ink)"><span>Pas encore attribué</span><span class="amt">${eur(Math.max(0,sv-gs))}</span></div>`;
@@ -906,7 +919,7 @@ function drawEntry(first){
   <div class="amtd ${d.amt?'':'z'}" id="eamt">${d.amt?esc(d.amt)+' €':'0 €'}</div>
   <div class="cats" id="ecats">${cs.map(c=>`<button class="${d.cat===c.id?'on':''}" data-act="ecat" data-v="${esc(c.id)}"><span class="dot" style="background:${c.c}"></span>${esc(c.n)}</button>`).join('')}<button data-act="ecatnew" style="color:var(--ac);border-style:dashed">+ Nouvelle catégorie</button></div>
   <div class="kp">${['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k=>`<button data-act="key" data-v="${k}" aria-label="${k==='⌫'?'Effacer':k}">${k}</button>`).join('')}</div>
-  ${d.type==='dep'||d.type==='rev'?`<div class="seg" style="margin-bottom:8px"><button class="${d.pay!=='cash'?'on':''}" data-act="epay" data-v="carte">${d.type==='rev'?'Sur mon compte':'Carte / virement'}</button><button class="${d.pay==='cash'?'on':''}" data-act="epay" data-v="cash">Cash</button></div>`:''}
+  ${d.type==='dep'||d.type==='rev'?`<div class="seg" style="margin-bottom:8px"><button class="${d.pay!=='cash'?'on':''}" data-act="epay" data-v="carte">${d.type==='rev'?'Sur mon compte':'Carte / virement'}</button><button class="${d.pay==='cash'?'on':''}" data-act="epay" data-v="cash">Cash</button></div>`+(XA().some(x=>x.type==='cur')?`<label class="f" id="eaccw" style="margin:0 0 8px" ${d.pay==='cash'?'hidden':''}><span>Compte</span><select class="in" id="eacc">${[['carte','Compte courant'],...XA().filter(x=>x.type==='cur').map(x=>[x.id,x.name])].map(([v,n])=>`<option value="${esc(v)}" ${(d.pay||'carte')===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''):''}
   <div class="favs"><button class="chip ${d.date===today()?'on':''}" data-act="edate" data-v="${today()}">Aujourd'hui</button><button class="chip ${d.date===ymd(y)?'on':''}" data-act="edate" data-v="${ymd(y)}">Hier</button><input class="in" type="date" id="edatei" value="${esc(d.date)}" style="width:auto;flex:none" aria-label="Autre date"></div>
   <div class="btns">${d.edit?'<button class="btn d" data-act="edel">Supprimer</button>':''}<button class="btn p" data-act="esave" style="flex:1">${d.edit?'Enregistrer':'Ajouter'}</button></div>`;
   $('#sheet').hidden=false;
@@ -922,13 +935,14 @@ function drawEntry(first){
   });
   ti.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveEntry()}});
   $('#edatei').addEventListener('change',e=>{if(e.target.value){d.date=e.target.value;drawEntry()}});
+  const ea=$('#eacc');if(ea)ea.addEventListener('change',()=>{d.pay=ea.value});
 }
 function saveEntry(){
   const d=draft;if(!d)return;const a=num(d.amt);
   if(!(a>0)){$('#ehint').textContent='Indique un montant.';return}
   const c=d.cat||(d.type==='rev'?'autrer':'autre');
   const t={id:d.id,type:d.type,amount:Math.round(a*100)/100,cat:c,label:(d.label||'').trim(),date:d.date,ts:d.ts||Date.now()};
-  if(d.gid)t.gid=d.gid;if(d.demo)t.demo=true;if(d.pay==='cash')t.pay='cash';
+  if(d.gid)t.gid=d.gid;if(d.demo)t.demo=true;if(d.pay&&d.pay!=='carte')t.pay=d.pay;
   const prev=d.edit?S.tx.find(x=>x.id===d.id):null;
   // learn first meaningful word
   const w=t.label.toLowerCase().split(/\s+/).find(x=>x.length>2);
@@ -985,6 +999,19 @@ function openAcc(k){
     setSet(p);toast(cur?'Compte courant mis à jour.':'Épargne mise à jour.');
   });
 }
+function openXAcc(a){
+  const n=!a;a=a||{id:'a_'+nid(),name:'',type:'cur',anchor:null};const v=n?null:xaEst(a);
+  const other=a.type==='ep'?'sb':'b';
+  sheet(n?'Ajouter un compte':esc(a.name),`${n?'':`<p class="muted">${v==null?'Solde pas encore indiqué':'Solde : <b style="color:var(--ink)">'+esc(eur(v))+'</b>'}</p><div class="xg">${xb('b',a.id)}${xb(a.id,'b')}${a.type==='ep'?xb(a.id,'sb'):xb(a.id,'c')}<button class="btn" type="button" data-act="xfer" data-f="${esc(a.id)}">Autre transfert</button></div>`}
+   ${fld('Nom','name',a.name,'placeholder="KBC, Belfius, Livret…" autocomplete="off" maxlength="30"')}
+   ${n?sel('Type','type',[['cur','Compte courant'],['ep','Compte épargne']],a.type):''}
+   ${money(n?'Solde actuel':'Corriger le solde (laisse vide si c\'est juste)','bal','')}`,o=>{
+    const name=o.name.trim();if(!name){toast('Indique un nom.');return false}
+    const x={...a,name,type:n?o.type:a.type};if(String(o.bal).trim()!=='')x.anchor={amount:num(o.bal),date:today(),ts:Date.now()};
+    const l=XA().filter(y=>y.id!==a.id);setSet({accs:[...l,x]});toast(n?`Compte « ${name} » ajouté.`:'Compte mis à jour.');
+  },n?'':`<button class="btn d" type="button" data-act="xaccdel" data-id="${esc(a.id)}">Supprimer</button>`);
+}
+let xaDelArm=0;
 function openCashMove(k){
   const atm=k==='atm';
   sheet(atm?'Retrait au distributeur':'Déposer du cash',`${money('Montant','v','')}<p class="note">${atm?'L\'argent passe de ton compte courant à ton portefeuille. Ce n\'est pas une dépense.':'L\'argent passe de ton portefeuille à ton compte courant.'}</p>`,o=>{
@@ -1011,19 +1038,19 @@ function openMove(k,amt,goalId,after){
   });
 }
 function openTransfer(from,to,amt){
-  const opts=Object.entries(POCKL),gs=[['','Aucun objectif en particulier'],...S.goals.map(g=>[g.id,g.name])];
+  const opts=pList().map(k=>[k,pLong(k)]),gs=[['','Aucun objectif en particulier'],...S.goals.map(g=>[g.id,g.name])];
   sheet('Transférer',`${money('Montant','v',amt>0?amt:'')}${sel('De','from',opts,from||'b')}${sel('Vers','to',opts,to||'sb')}
    ${S.goals.length?sel('Objectif concerné (si ça touche l\'épargne)','goal',gs,''):''}
    <p class="note">Ce n'est ni une dépense ni une rentrée : l'argent change juste de place. Pour un compte bancaire, pense à faire le virement ou le retrait pour de vrai.</p>`,o=>{
     const v=Math.round(num(o.v)*100)/100;if(!(v>0)){toast('Indique un montant.');return false}
     if(o.from===o.to){toast('Choisis deux endroits différents.');return false}
-    const sv=k=>k==='sb'||k==='sc',g=S.goals.find(x=>x.id===o.goal);
+    const sv=isSavP,g=S.goals.find(x=>x.id===o.goal);
     const gd=g&&sv(o.to)!==sv(o.from)?(sv(o.to)?v:-v):0;
     if(gd)put('goals',{...g,saved:Math.max(0,Math.round(((g.saved||0)+gd)*100)/100)},true);
     put('tx',{id:nid(),type:'mv',from:o.from,to:o.to,amount:v,cat:sv(o.to)||sv(o.from)?'epargne':'cash',label:'Transfert',goal:gd?g.id:'',gd,date:today(),ts:Date.now()});
-    toast(`${eur(v)} : ${POCK[o.from]} → ${POCK[o.to]}.`);
+    toast(`${eur(v)} : ${pName(o.from)} → ${pName(o.to)}.`);
   });
-  const ttl=$('#panel .sh h2'),upd=()=>{ttl.textContent=POCK[$('#f_from').value]+' → '+POCK[$('#f_to').value]};upd();$('#f_from').addEventListener('change',upd);$('#f_to').addEventListener('change',upd);
+  const ttl=$('#panel .sh h2'),upd=()=>{ttl.textContent=pName($('#f_from').value)+' → '+pName($('#f_to').value)};upd();$('#f_from').addEventListener('change',upd);$('#f_to').addEventListener('change',upd);
 }
 function openMoveTx(t){
   const g=t.goal&&S.goals.find(x=>x.id===t.goal);
@@ -1257,14 +1284,17 @@ function understand(raw){
     return {k:'stop',t:`<b>${esc(r.name)}</b> (${eur(amtAt(r,cur))} ${perW(r)}) s'arrête à partir de <b>${esc(mname(from))}</b>.`,go:()=>{const old=r;put('rec',{...r,end:from});return [`${r.name} arrêté.`,()=>put('rec',old)]},edit:()=>openRec(r)}}
   // transfers
   if((RX.put.test(t)||RX.take.test(t))&&A.v>0&&!RX.rec.test(t)&&!RX.goal.test(t)){
-    let f='b',to='sb';
-    if(RX.take.test(t)){if(RX.epw.test(t)){f='sb';to=RX.cashw.test(t)?'c':'b'}else{f='b';to='c'}}
+    let f='b',to='sb';const xa=XA().find(a=>nz(a.name).trim().split(' ').some(w=>w.length>=3&&t.includes(' '+w+' ')));
+    if(xa){if(RX.take.test(t)){f=xa.id;to=RX.cashw.test(t)?'c':'b'}else{f='b';to=xa.id}}
+    else if(RX.take.test(t)){if(RX.epw.test(t)){f='sb';to=RX.cashw.test(t)?'c':'b'}else{f='b';to='c'}}
     else if(RX.cashw.test(t)&&RX.epw.test(t)){f='c';to='sc'}
     else if(RX.cashw.test(t)&&!RX.epw.test(t)){f='c';to='b'}
-    return {k:'mv',t:`Transfert <b>${POCK[f]} → ${POCK[to]}</b> de <b>${eur(A.v)}</b>.`,ok:'Continuer',go:()=>{openTransfer(f,to,A.v);return null}}}
+    return {k:'mv',t:`Transfert <b>${esc(pName(f))} → ${esc(pName(to))}</b> de <b>${eur(A.v)}</b>.`,ok:'Continuer',go:()=>{openTransfer(f,to,A.v);return null}}}
   // balances
-  if(RX.bal.test(t)&&RX.balw.test(t)&&!RX.rec.test(t)&&A.v!=null){
+  if(RX.bal.test(t)&&(RX.balw.test(t)||XA().some(a=>nz(a.name).trim().split(' ').some(w=>w.length>=3&&t.includes(' '+w+' '))))&&!RX.rec.test(t)&&A.v!=null){
     const neg=/ (decouvert|negatif|moins|-) /.test(t)||/-\s?\d/.test(raw);const v=neg?-Math.abs(A.v):A.v;
+    const xa=XA().find(a=>nz(a.name).trim().split(' ').some(w=>w.length>=3&&t.includes(' '+w+' ')));
+    if(xa)return {k:'bal',t:`${esc(xa.name)} : <b>${eur(v)}</b> aujourd'hui.`,go:()=>{const old=XA();setSet({accs:old.map(a=>a.id===xa.id?{...a,anchor:{amount:v,date:today(),ts:Date.now()}}:a)});return [`${xa.name} mis à jour.`,()=>setSet({accs:old})]},edit:()=>openXAcc(xa)};
     const key=RX.epw.test(t)?(RX.cashw.test(t)?'savCash':'sav'):RX.cashw.test(t)?'cash':'acc';
     const lab={acc:'Compte courant (carte)',cash:'Cash (portefeuille)',sav:'Épargne (compte)',savCash:'Épargne cash'}[key];
     return {k:'bal',t:`${lab} : <b>${eur(v)}</b> aujourd'hui.`,go:()=>{const old=S.settings[key]||null;setSet({[key]:{amount:v,date:today(),ts:Date.now()}});return [`${lab} mis à jour.`,()=>setSet({[key]:old})]},edit:()=>openAcc(key==='acc'||key==='cash'?'cur':'ep')}}
@@ -1433,9 +1463,12 @@ const A={
  payconf:d=>{const r=S.rec.find(x=>x.id===d.id);if(r)openPay(r,d.m)},
  paynone:d=>{const r=S.rec.find(x=>x.id===d.id);if(!r)return;put('rec',{...r,paid:{...(r.paid||{}),[d.m]:0}});toast(`Noté : pas de paie en ${MOIS[+d.m.slice(5)-1]}.`,()=>put('rec',r))},
  accset:()=>openAcc('cur'),savset:()=>openAcc('ep'),atm:()=>openCashMove('atm'),depc:()=>openCashMove('depc'),
- epay:d=>{draft.pay=d.v;document.querySelectorAll('[data-act=epay]').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v))},
+ epay:d=>{draft.pay=d.v;document.querySelectorAll('[data-act=epay]').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v));const w=$('#eaccw');if(w){w.hidden=d.v==='cash';$('#eacc').value='carte'}},
  move:d=>openMove(d.k,num(d.v)),
  xfer:d=>openTransfer(d.f,d.t),
+ xacc:d=>{const a=xaById(d.id);if(a)openXAcc(a)},
+ xaccnew:()=>openXAcc(),
+ xaccdel:(d,b)=>{if(Date.now()-xaDelArm>4000){xaDelArm=Date.now();b.textContent='Touche encore pour supprimer';return}const old=XA();setSet({accs:old.filter(x=>x.id!==d.id)});closeS();toast('Compte supprimé.',()=>setSet({accs:old}))},
  movedel:d=>{const t=S.tx.find(x=>x.id===d.id);if(!t)return;const g=t.goal&&S.goals.find(x=>x.id===t.goal);if(g)put('goals',{...g,saved:Math.max(0,Math.round(((g.saved||0)-(t.gd!=null?t.gd:(t.type==='vir'||t.type==='virc')?t.amount:-t.amount))*100)/100)},true);del('tx',t.id);closeS();toast('Mouvement supprimé.')},
  cushion:()=>sheet('Marge de sécurité',`${money('Montant à toujours garder sur ton compte courant','c',S.settings.cushion??50)}<p class="note">Kotbudget ne te proposera jamais d'épargner cet argent-là.</p>`,o=>setSet({cushion:Math.max(0,num(o.c))})),
  envauto:()=>{const h=habits();if(!h)return;const p=plan(mkey(today())),base=S.settings.limit>0?S.settings.limit:p.dispo;const tot=Object.values(h).reduce((s,v)=>s+v,0);if(!(base>0)||!tot){toast('Ajoute d\'abord tes rentrées et frais fixes.');return}const e={};for(const[c,v]of Object.entries(h)){const x=Math.round(base*v/tot/5)*5;if(x>=5)e[c]=x}const prev=S.settings.env;setSet({env:e});toast('Enveloppes proposées d\'après tes habitudes.',()=>setSet({env:prev}))},
