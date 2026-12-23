@@ -193,14 +193,14 @@ details.calc summary{cursor:pointer;color:var(--ac);font-size:14px;min-height:40
 .acl{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:var(--s1);color:var(--ink);font-size:15px;text-align:left;width:100%}
 .acl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acl small{color:var(--du);font-size:12px}.acl b{font-weight:600;font-variant-numeric:tabular-nums}
 .accl .lnk{align-self:flex-start;min-height:40px;font-size:14px}
-.pkh{margin:14px 0 6px;font-size:14px;color:var(--mu)}
-.pks{display:flex;flex-direction:column;gap:6px}
-.pk{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--ln);cursor:pointer;font-size:15px}
-.pk input{position:absolute;opacity:0;pointer-events:none}
-.pk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk b{font-weight:500;color:var(--mu);font-variant-numeric:tabular-nums;font-size:14px}
-.pk.on{border-color:var(--ac);background:var(--s2)}.pk.on b{color:var(--ink)}
-.pk.dis{opacity:.4;cursor:default}
-.pk:has(input:focus-visible){outline:2px solid var(--ac);outline-offset:2px}
+.pkg{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.pk1{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--ln);font-size:16px;cursor:pointer}
+.pk1 .pkl{width:38px;flex:none;font-size:13px;color:var(--mu)}
+.pk1 .pkn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.pk1 b{font-weight:500;color:var(--mu);font-variant-numeric:tabular-nums;font-size:14px}
+.pk1 .i{width:20px;height:20px;color:var(--mu);flex:none}
+.pk1 select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;appearance:none}
+.pk1:has(select:focus-visible){outline:2px solid var(--ac);outline-offset:2px}
 .big2{font:600 30px/1.1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -1046,11 +1046,10 @@ const pCol=k=>isSavP(k)?'var(--gd)':k==='c'?'var(--du)':'var(--pk)';
 function openTransfer(from,to,amt){
   from=from||'b';to=to||(isSavP(from)?'b':'sb');if(to===from)to=from==='b'?'sb':'b';
   const ks=pList().filter(k=>k!=='sc'||S.settings.savCash||from==='sc'||to==='sc');
-  const rows=(nm,val)=>`<div class="pks" role="radiogroup" aria-label="${nm==='from'?'De':'Vers'}">${ks.map(k=>{const v=pBal(k);return `<label class="pk${k===val?' on':''}"><input type="radio" name="${nm}" value="${esc(k)}" ${k===val?'checked':''}><i class="sw" style="background:${pCol(k)}"></i><span>${esc(pName(k))}</span><b>${v==null?'':esc(eur(v))}</b></label>`}).join('')}</div>`;
+  const rows=(nm,val)=>`<label class="pk1"><span class="pkl">${nm==='from'?'De':'Vers'}</span><i class="sw" id="sw_${nm}"></i><span class="pkn" id="pn_${nm}"></span><b id="pb_${nm}"></b><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg><select name="${nm}" id="f_${nm}" aria-label="${nm==='from'?'Depuis quel compte':'Vers quel compte'}">${ks.map(k=>{const v=pBal(k);return `<option value="${esc(k)}" ${k===val?'selected':''}>${esc(pName(k))}${v==null?'':' · '+esc(eur(v))}</option>`}).join('')}</select></label>`;
   const gs=[['','Aucun objectif en particulier'],...S.goals.map(g=>[g.id,g.name])];
   sheet('Transférer',`${money('Montant','v',amt>0?amt:'')}
-   <p class="pkh">De</p>${rows('from',from)}
-   <p class="pkh">Vers</p>${rows('to',to)}
+   <div class="pkg">${rows('from',from)}${rows('to',to)}</div>
    ${S.goals.length?`<div id="xgoal">${sel('Pour quel objectif ?','goal',gs,'')}</div>`:''}
    <p class="note">L'argent change juste de place : ce n'est ni une dépense ni une rentrée.</p>`,o=>{
     const v=Math.round(num(o.v)*100)/100;if(!(v>0)){toast('Indique un montant.');return false}
@@ -1062,14 +1061,13 @@ function openTransfer(from,to,amt){
     toast(`${eur(v)} : ${pName(o.from)} → ${pName(o.to)}.`);
   });
   const f=$('#sf'),ttl=$('#panel .sh h2');
-  const upd=()=>{const a=f.querySelector('input[name=from]:checked')?.value,b=f.querySelector('input[name=to]:checked');
-    f.querySelectorAll('input[name=to]').forEach(x=>{x.disabled=x.value===a;x.closest('.pk').classList.toggle('dis',x.disabled)});
-    if(b&&b.value===a){b.checked=false;const n=[...f.querySelectorAll('input[name=to]')].find(x=>!x.disabled);if(n)n.checked=true}
-    const t=f.querySelector('input[name=to]:checked')?.value;
-    f.querySelectorAll('.pk').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
-    ttl.textContent=pName(a)+' → '+pName(t);
-    const xg=$('#xgoal');if(xg)xg.hidden=isSavP(a)===isSavP(t)};
-  f.addEventListener('change',e=>{if(e.target.type==='radio')upd()});upd();
+  const sf=$('#f_from'),st=$('#f_to');
+  const show=(nm,k)=>{const v=pBal(k);$('#pn_'+nm).textContent=pName(k);$('#pb_'+nm).textContent=v==null?'':eur(v);$('#sw_'+nm).style.background=pCol(k)};
+  const upd=()=>{const a=sf.value;[...st.options].forEach(o=>o.disabled=o.value===a);
+    if(st.value===a){const n=[...st.options].find(o=>!o.disabled);if(n)st.value=n.value}
+    show('from',a);show('to',st.value);ttl.textContent=pName(a)+' → '+pName(st.value);
+    const xg=$('#xgoal');if(xg)xg.hidden=isSavP(a)===isSavP(st.value)};
+  sf.addEventListener('change',upd);st.addEventListener('change',upd);upd();
 }
 function openMoveTx(t){
   const g=t.goal&&S.goals.find(x=>x.id===t.goal);
