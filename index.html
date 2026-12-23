@@ -150,7 +150,6 @@ nav.tabs button.on{color:var(--ink)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:var(--s2);color:var(--mu)}
 .tag.g{background:var(--tgb);color:var(--gd)}.tag.w{background:var(--twb);color:var(--ac)}
 .note{font-size:13px;color:var(--du);margin-top:8px}
-.xg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.xg .btn{padding:0 10px}
 .accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .accb{margin:0;border:0;text-align:left;display:flex;flex-direction:column;gap:2px;width:100%;color:var(--ink)}
 .accb small{color:var(--mu);font-size:13px}
@@ -194,6 +193,14 @@ details.calc summary{cursor:pointer;color:var(--ac);font-size:14px;min-height:40
 .acl{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:var(--s1);color:var(--ink);font-size:15px;text-align:left;width:100%}
 .acl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acl small{color:var(--du);font-size:12px}.acl b{font-weight:600;font-variant-numeric:tabular-nums}
 .accl .lnk{align-self:flex-start;min-height:40px;font-size:14px}
+.pkh{margin:14px 0 6px;font-size:14px;color:var(--mu)}
+.pks{display:flex;flex-direction:column;gap:6px}
+.pk{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--ln);cursor:pointer;font-size:15px}
+.pk input{position:absolute;opacity:0;pointer-events:none}
+.pk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk b{font-weight:500;color:var(--mu);font-variant-numeric:tabular-nums;font-size:14px}
+.pk.on{border-color:var(--ac);background:var(--s2)}.pk.on b{color:var(--ink)}
+.pk.dis{opacity:.4;cursor:default}
+.pk:has(input:focus-visible){outline:2px solid var(--ac);outline-offset:2px}
 .big2{font:600 30px/1.1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -276,7 +283,6 @@ const isSavP=k=>k==='sb'||k==='sc'||xaById(k)?.type==='ep';
 const pName=k=>POCK[k]||xaById(k)?.name||'Compte supprimé';
 const pLong=k=>POCKL[k]||(xaById(k)?`${xaById(k).name} (${xaById(k).type==='ep'?'épargne':'courant'})`:'Compte supprimé');
 const pList=()=>[...Object.keys(POCK),...XA().map(a=>a.id)];
-const xb=(f,t,p)=>`<button class="btn${p?' p':''}" type="button" data-act="xfer" data-f="${f}" data-t="${t}">${esc(pName(f))} → ${esc(pName(t))}</button>`;
 const mvd=(x,k)=>x.type==='mv'?(x.to===k?x.amount:0)-(x.from===k?x.amount:0):null;
 /* user categories: settings.cats=[{id,n,c}] (own colour, kept for life) and settings.catNames={id:new name} for built-in ones */
 const UCOL=['#84b9f3','#f4a27a','#5fd3b9','#f2c14e','#f29bbf','#7fd88a','#c3b8f6','#f49a9a'];
@@ -748,7 +754,7 @@ function vPlan(me,p){
    <div class="plt"><small><i class="sw" style="background:var(--ac)"></i>À dépenser</small><b>${eur0(me.varLeft)}</b><span>≈ ${eur0(perDay)} par jour</span></div>
    <div class="plt"><small><i class="sw" style="background:var(--du)"></i>Frais fixes</small><b>${eur0(me.out)}</b><span>${me.out>=.5?fx:'plus rien ce mois'}</span></div>
   </div>
-  ${me.can>0?`<div class="btns"><button class="btn p w" data-act="move" data-k="vir" data-v="${me.can}">Mettre ${eur0(me.can)} sur mon épargne</button></div>`:''}
+  ${me.can>0?`<div class="btns"><button class="btn p w" data-act="xfer" data-f="b" data-t="sb" data-v="${me.can}">Mettre ${eur0(me.can)} sur mon épargne</button></div>`:''}
   <details class="calc"><summary>Voir le calcul</summary>
    <div class="row" style="color:var(--ink)"><span>Compte courant aujourd'hui</span><span class="amt">${eur(me.est)}</span></div>
    ${me.inc>=.005?`<div class="row" style="color:var(--ink);margin-top:6px"><span>Rentrées prévues d'ici le ${me.D}</span><span class="amt pos">+${eur(me.inc)}</span></div>`:''}
@@ -840,7 +846,7 @@ function vObjectifs(){
     if(gs>sv+.5)h+=`<p class="note" style="color:var(--ac)">Tes objectifs comptent ${eur(gs-sv)} de plus que ce qu'il y a sur ton épargne. Mets à jour le solde ou corrige un objectif.</p>`;
   }
   if(me&&me.can>0)h+=`<p style="margin-top:10px">Ce mois-ci, tu peux encore mettre <b style="color:var(--ink)">${eur0(me.can)}</b> de côté.</p>`;
-  h+=`<div class="btns"><button class="btn p" data-act="move" data-k="vir" data-v="${me?me.can:''}">Courant → Épargne</button>${xb('sb','b')}${xb('sb','c')}<button class="btn" data-act="xfer">Autre transfert</button></div></div>`;
+  h+=`<div class="btns"><button class="btn p w" data-act="xfer" data-f="b" data-t="sb" data-v="${me?me.can:''}">Faire un transfert</button></div></div>`;
   h+=`<div class="hd"><h2>Objectifs d'épargne</h2><button class="lnk" data-act="goalnew">Ajouter</button></div>`;
   h+=S.goals.length?S.goals.map(g=>{const r=Math.min(1,g.saved/Math.max(1,g.target));return `<div class="card"><div class="hd"><h3>${esc(g.name)}</h3><span class="amt">${eur0(g.saved)} / ${eur0(g.target)}</span></div><div class="pb"><i class="g" style="width:${r*100}%"></i></div><p style="margin-top:8px">${r>=1?'Objectif atteint, bravo !':`Il te faut ${eur(goalNeed(g))} par mois${g.deadline?` jusqu'en ${esc(mname(g.deadline))}`:' sur 12 mois'}.${g.auto?' Ce montant est réservé dans ton budget.':''}`}</p><div class="btns"><button class="btn p" data-act="goaldep" data-id="${esc(g.id)}">Verser</button><button class="btn" data-act="goaledit" data-id="${esc(g.id)}">Modifier</button></div></div>`}).join(''):`<div class="card"><p>Erasmus, permis, ordi, voyage… Fixe un montant et une date : Kotbudget calcule combien mettre de côté chaque mois.</p><div class="btns"><button class="btn p" data-act="goalnew">Créer mon premier objectif</button></div></div>`;
   h+=`<h2>Défis</h2><p class="muted">Réussis un défi : l'argent que tu n'as pas dépensé est versé directement sur ton objectif d'épargne.</p>`;
@@ -983,9 +989,8 @@ $('#scanf').addEventListener('change',async e=>{
 function openAcc(k){
   const cur=k==='cur',kb=cur?'acc':'sav',kc=cur?'cash':'savCash';
   const eb=cur?accEst():savEst(),ec=cur?cashEst():savCashEst(),known=eb!=null||ec!=null;
-  sheet(cur?'Compte courant':'Épargne',`<h3>Déplacer de l'argent</h3><p class="note" style="margin-top:0">Courant = ta carte · Cash = ton portefeuille · Épargne = ton compte épargne · Épargne cash = ton cash mis de côté</p><p class="muted">${known?'Actuellement : '+esc(split(eb,ec,cur?'carte':'compte'))+'.':''}</p>
-   <div class="xg">${cur?`${xb('b','c')}${xb('c','b')}${xb('b','sb')}${xb('sb','b')}`
-     :`${xb('b','sb')}${xb('sb','b')}${xb('sb','c')}${xb('c','sb')}${xb('c','sc')}${xb('sc','c')}`}<button class="btn" type="button" data-act="xfer">Autre transfert</button></div>
+  sheet(cur?'Compte courant':'Épargne',`<p class="muted">${known?'Actuellement : '+esc(split(eb,ec,cur?'carte':'compte'))+'.':''}</p>
+   <div class="btns"><button class="btn p w" type="button" data-act="xfer" data-f="${cur?'b':'sb'}">Faire un transfert</button></div>
    <h3 style="margin-top:20px">Corriger les soldes</h3>
    <p class="muted">${known?`Kotbudget estime ${esc(split(eb,ec,cur?'carte':'compte'))}. Indique tes vrais montants pour recaler.`:cur?'Regarde ton app bancaire et ton portefeuille.':'Regarde ton compte épargne et le cash que tu as mis de côté.'} Laisse vide ce qui ne change pas.</p>
    <div class="two">${money(cur?'Sur la carte (banque)':'Sur le compte épargne','b','')}${money(cur?'En cash (portefeuille)':'En cash (mis de côté)','c','')}</div>
@@ -1001,8 +1006,7 @@ function openAcc(k){
 }
 function openXAcc(a){
   const n=!a;a=a||{id:'a_'+nid(),name:'',type:'cur',anchor:null};const v=n?null:xaEst(a);
-  const other=a.type==='ep'?'sb':'b';
-  sheet(n?'Ajouter un compte':esc(a.name),`${n?'':`<p class="muted">${v==null?'Solde pas encore indiqué':'Solde : <b style="color:var(--ink)">'+esc(eur(v))+'</b>'}</p><div class="xg">${xb('b',a.id)}${xb(a.id,'b')}${a.type==='ep'?xb(a.id,'sb'):xb(a.id,'c')}<button class="btn" type="button" data-act="xfer" data-f="${esc(a.id)}">Autre transfert</button></div>`}
+  sheet(n?'Ajouter un compte':esc(a.name),`${n?'':`<p class="muted">${v==null?'Solde pas encore indiqué':'Solde : <b style="color:var(--ink)">'+esc(eur(v))+'</b>'}</p><div class="btns"><button class="btn p w" type="button" data-act="xfer" data-f="${esc(a.id)}">Faire un transfert</button></div>`}
    ${fld('Nom','name',a.name,'placeholder="KBC, Belfius, Livret…" autocomplete="off" maxlength="30"')}
    ${n?sel('Type','type',[['cur','Compte courant'],['ep','Compte épargne']],a.type):''}
    ${money(n?'Solde actuel':'Corriger le solde (laisse vide si c\'est juste)','bal','')}`,o=>{
@@ -1037,20 +1041,35 @@ function openMove(k,amt,goalId,after){
     render();toast(vir?`${eur(v)} mis de côté${cash?' en cash':''}${g?' pour '+g.name:''}.`:`${eur(v)} retirés de l'épargne.`);
   });
 }
+const pBal=k=>({b:accEst,c:cashEst,sb:savEst,sc:savCashEst}[k]||(()=>{const a=xaById(k);return a?xaEst(a):null}))();
+const pCol=k=>isSavP(k)?'var(--gd)':k==='c'?'var(--du)':'var(--pk)';
 function openTransfer(from,to,amt){
-  const opts=pList().map(k=>[k,pLong(k)]),gs=[['','Aucun objectif en particulier'],...S.goals.map(g=>[g.id,g.name])];
-  sheet('Transférer',`${money('Montant','v',amt>0?amt:'')}${sel('De','from',opts,from||'b')}${sel('Vers','to',opts,to||'sb')}
-   ${S.goals.length?sel('Objectif concerné (si ça touche l\'épargne)','goal',gs,''):''}
-   <p class="note">Ce n'est ni une dépense ni une rentrée : l'argent change juste de place. Pour un compte bancaire, pense à faire le virement ou le retrait pour de vrai.</p>`,o=>{
+  from=from||'b';to=to||(isSavP(from)?'b':'sb');if(to===from)to=from==='b'?'sb':'b';
+  const ks=pList().filter(k=>k!=='sc'||S.settings.savCash||from==='sc'||to==='sc');
+  const rows=(nm,val)=>`<div class="pks" role="radiogroup" aria-label="${nm==='from'?'De':'Vers'}">${ks.map(k=>{const v=pBal(k);return `<label class="pk${k===val?' on':''}"><input type="radio" name="${nm}" value="${esc(k)}" ${k===val?'checked':''}><i class="sw" style="background:${pCol(k)}"></i><span>${esc(pName(k))}</span><b>${v==null?'':esc(eur(v))}</b></label>`}).join('')}</div>`;
+  const gs=[['','Aucun objectif en particulier'],...S.goals.map(g=>[g.id,g.name])];
+  sheet('Transférer',`${money('Montant','v',amt>0?amt:'')}
+   <p class="pkh">De</p>${rows('from',from)}
+   <p class="pkh">Vers</p>${rows('to',to)}
+   ${S.goals.length?`<div id="xgoal">${sel('Pour quel objectif ?','goal',gs,'')}</div>`:''}
+   <p class="note">L'argent change juste de place : ce n'est ni une dépense ni une rentrée.</p>`,o=>{
     const v=Math.round(num(o.v)*100)/100;if(!(v>0)){toast('Indique un montant.');return false}
-    if(o.from===o.to){toast('Choisis deux endroits différents.');return false}
+    if(!o.from||!o.to||o.from===o.to){toast('Choisis deux comptes différents.');return false}
     const sv=isSavP,g=S.goals.find(x=>x.id===o.goal);
     const gd=g&&sv(o.to)!==sv(o.from)?(sv(o.to)?v:-v):0;
     if(gd)put('goals',{...g,saved:Math.max(0,Math.round(((g.saved||0)+gd)*100)/100)},true);
     put('tx',{id:nid(),type:'mv',from:o.from,to:o.to,amount:v,cat:sv(o.to)||sv(o.from)?'epargne':'cash',label:'Transfert',goal:gd?g.id:'',gd,date:today(),ts:Date.now()});
     toast(`${eur(v)} : ${pName(o.from)} → ${pName(o.to)}.`);
   });
-  const ttl=$('#panel .sh h2'),upd=()=>{ttl.textContent=pName($('#f_from').value)+' → '+pName($('#f_to').value)};upd();$('#f_from').addEventListener('change',upd);$('#f_to').addEventListener('change',upd);
+  const f=$('#sf'),ttl=$('#panel .sh h2');
+  const upd=()=>{const a=f.querySelector('input[name=from]:checked')?.value,b=f.querySelector('input[name=to]:checked');
+    f.querySelectorAll('input[name=to]').forEach(x=>{x.disabled=x.value===a;x.closest('.pk').classList.toggle('dis',x.disabled)});
+    if(b&&b.value===a){b.checked=false;const n=[...f.querySelectorAll('input[name=to]')].find(x=>!x.disabled);if(n)n.checked=true}
+    const t=f.querySelector('input[name=to]:checked')?.value;
+    f.querySelectorAll('.pk').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+    ttl.textContent=pName(a)+' → '+pName(t);
+    const xg=$('#xgoal');if(xg)xg.hidden=isSavP(a)===isSavP(t)};
+  f.addEventListener('change',e=>{if(e.target.type==='radio')upd()});upd();
 }
 function openMoveTx(t){
   const g=t.goal&&S.goals.find(x=>x.id===t.goal);
@@ -1465,7 +1484,7 @@ const A={
  accset:()=>openAcc('cur'),savset:()=>openAcc('ep'),atm:()=>openCashMove('atm'),depc:()=>openCashMove('depc'),
  epay:d=>{draft.pay=d.v;document.querySelectorAll('[data-act=epay]').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v));const w=$('#eaccw');if(w){w.hidden=d.v==='cash';$('#eacc').value='carte'}},
  move:d=>openMove(d.k,num(d.v)),
- xfer:d=>openTransfer(d.f,d.t),
+ xfer:d=>openTransfer(d.f,d.t,num(d.v)),
  xacc:d=>{const a=xaById(d.id);if(a)openXAcc(a)},
  xaccnew:()=>openXAcc(),
  xaccdel:(d,b)=>{if(Date.now()-xaDelArm>4000){xaDelArm=Date.now();b.textContent='Touche encore pour supprimer';return}const old=XA();setSet({accs:old.filter(x=>x.id!==d.id)});closeS();toast('Compte supprimé.',()=>setSet({accs:old}))},
